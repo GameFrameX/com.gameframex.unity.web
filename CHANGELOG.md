@@ -1,3 +1,10 @@
+## [2.0.3](https://github.com/gameframex/com.gameframex.unity.web/compare/2.0.2...2.0.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **web:** 修复原生 PostToString 写入正文时丢失鉴权头的问题 ([010ebf2](https://github.com/gameframex/com.gameframex.unity.web/commit/010ebf2a78865480433c2b597f3f78c3342ecc78))
+
 ## [2.0.2](https://github.com/gameframex/com.gameframex.unity.web/compare/2.0.1...2.0.2) (2026-11-10)
 
 
