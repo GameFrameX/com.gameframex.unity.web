@@ -1,3 +1,10 @@
+## [2.0.4](https://github.com/gameframex/com.gameframex.unity.web/compare/2.0.3...2.0.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **deps:** LitJSON 升级到 1.2.6，越界数字不再被读成 0 ([9d530dc](https://github.com/gameframex/com.gameframex.unity.web/commit/9d530dc760255f79229277e8b90bace1a2413743))
+
 ## [2.0.3](https://github.com/gameframex/com.gameframex.unity.web/compare/2.0.2...2.0.3) (2026-12-25)
 
 
