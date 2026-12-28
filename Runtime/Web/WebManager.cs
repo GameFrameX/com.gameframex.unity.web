@@ -244,19 +244,18 @@ namespace GameFrameX.Web.Runtime
             asyncOperation.completed += (asyncOperation2) =>
             {
                 m_SendingNormalList.Remove(webJsonData);
-                if (unityWebRequest.isNetworkError || unityWebRequest.isHttpError || unityWebRequest.error != null)
-                {
 #if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
-                    Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {unityWebRequest.error}");
+                Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {unityWebRequest.error} {unityWebRequest.downloadHandler.text}");
 #endif
+                // 服务器给出了 HTTP 应答（含 4xx/5xx）就把状态码和正文交给调用方按业务判断，只有网络层失败才抛异常。
+                if (!unityWebRequest.isHttpError && (unityWebRequest.isNetworkError || unityWebRequest.error != null))
+                {
                     webJsonData.UniTaskCompletionStringSource.TrySetException(new Exception(unityWebRequest.error));
                     ReferencePool.Release(webJsonData);
                     return;
                 }
-#if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
-                Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {unityWebRequest.downloadHandler.text}");
-#endif
-                webJsonData.UniTaskCompletionStringSource.SetResult(new WebStringResult(webJsonData.UserData, unityWebRequest.downloadHandler.text));
+
+                webJsonData.UniTaskCompletionStringSource.SetResult(new WebStringResult(webJsonData.UserData, unityWebRequest.downloadHandler.text, unityWebRequest.responseCode));
                 ReferencePool.Release(webJsonData);
             };
 #else
@@ -294,12 +293,19 @@ namespace GameFrameX.Web.Runtime
 #if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
                         Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {content}");
 #endif
-                        webJsonData.UniTaskCompletionStringSource.SetResult(new WebStringResult(webJsonData.UserData, content));
+                        webJsonData.UniTaskCompletionStringSource.SetResult(new WebStringResult(webJsonData.UserData, content, (long)response.StatusCode));
                     }
                 }
             }
             catch (WebException e)
             {
+                // 协议错误（HTTP 4xx/5xx）：服务器已经给出应答，把状态码和正文作为结果返回，不作为传输异常抛出。
+                if (e.Response is HttpWebResponse errorResponse)
+                {
+                    await SetHttpErrorResultAsync(webJsonData, errorResponse);
+                    return;
+                }
+
                 // 捕获超时异常
                 if (e.Status == WebExceptionStatus.Timeout)
                 {
@@ -375,19 +381,18 @@ namespace GameFrameX.Web.Runtime
             asyncOperation.completed += (asyncOperation2) =>
             {
                 m_SendingNormalList.Remove(webJsonData);
-                if (unityWebRequest.isNetworkError || unityWebRequest.isHttpError || unityWebRequest.error != null)
-                {
 #if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
-                    Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {unityWebRequest.error}");
+                Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {unityWebRequest.error} {unityWebRequest.downloadHandler.data}");
 #endif
+                // 服务器给出了 HTTP 应答（含 4xx/5xx）就把状态码和正文交给调用方按业务判断，只有网络层失败才抛异常。
+                if (!unityWebRequest.isHttpError && (unityWebRequest.isNetworkError || unityWebRequest.error != null))
+                {
                     webJsonData.UniTaskCompletionBytesSource.TrySetException(new Exception(unityWebRequest.error));
                     ReferencePool.Release(webJsonData);
                     return;
                 }
-#if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
-                Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {unityWebRequest.downloadHandler.data}");
-#endif
-                webJsonData.UniTaskCompletionBytesSource.SetResult(new WebBufferResult(webJsonData.UserData, unityWebRequest.downloadHandler.data));
+
+                webJsonData.UniTaskCompletionBytesSource.SetResult(new WebBufferResult(webJsonData.UserData, unityWebRequest.downloadHandler.data, unityWebRequest.responseCode));
                 ReferencePool.Release(webJsonData);
             };
 #else
@@ -428,13 +433,20 @@ namespace GameFrameX.Web.Runtime
 #if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
                         Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {resultData}");
 #endif
-                        webJsonData.UniTaskCompletionBytesSource.SetResult(new WebBufferResult(webJsonData.UserData, resultData)); // 将流的内容复制到内存流中并转换为byte数组
+                        webJsonData.UniTaskCompletionBytesSource.SetResult(new WebBufferResult(webJsonData.UserData, resultData, (long)response.StatusCode)); // 将流的内容复制到内存流中并转换为byte数组
                         }
                     }
                 }
             }
             catch (WebException e)
             {
+                // 协议错误（HTTP 4xx/5xx）：服务器已经给出应答，把状态码和正文作为结果返回，不作为传输异常抛出。
+                if (e.Response is HttpWebResponse errorResponse)
+                {
+                    await SetHttpErrorResultAsync(webJsonData, errorResponse);
+                    return;
+                }
+
 #if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
                 Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {e.Message}");
 #endif
@@ -467,6 +479,63 @@ namespace GameFrameX.Web.Runtime
                 ReferencePool.Release(webJsonData);
             }
 #endif
+        }
+
+        /// <summary>
+        /// 把 HTTP 错误应答（4xx/5xx）的状态码和正文作为结果返回。正文读取失败时按空正文处理，状态码仍然有效。
+        /// </summary>
+        private static async Task SetHttpErrorResultAsync(WebJsonData webJsonData, HttpWebResponse response)
+        {
+            using (response)
+            {
+                var status = (long)response.StatusCode;
+                byte[] bytes = null;
+                string text = null;
+                try
+                {
+                    using (var stream = response.GetResponseStream())
+                    {
+                        if (stream != null)
+                        {
+                            if (webJsonData.UniTaskCompletionBytesSource != null)
+                            {
+                                using (var buffer = new MemoryStream())
+                                {
+                                    await stream.CopyToAsync(buffer);
+                                    bytes = buffer.ToArray();
+                                }
+                            }
+                            else
+                            {
+                                using (var reader = new StreamReader(stream))
+                                {
+                                    text = await reader.ReadToEndAsync();
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+#if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
+                    Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {e.Message}");
+#else
+                    _ = e; // 错误正文读不出来不影响状态码的传递。
+#endif
+                }
+
+#if ENABLE_GAMEFRAMEX_WEB_RECEIVE_LOG
+                Log.Debug($"Web Response: {webJsonData.URL} \n Header: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Header)} \n  Form: {GameFrameX.Runtime.Utility.Json.ToJson(webJsonData.Form)} \n Content: {(object)text ?? bytes}");
+#endif
+                if (webJsonData.UniTaskCompletionBytesSource != null)
+                {
+                    webJsonData.UniTaskCompletionBytesSource.SetResult(new WebBufferResult(webJsonData.UserData, bytes, status));
+                }
+                else
+                {
+                    webJsonData.UniTaskCompletionStringSource.SetResult(new WebStringResult(webJsonData.UserData, text, status));
+                }
+            }
         }
 
         /// <summary>
