@@ -21,7 +21,7 @@
     },
     "dependencies": {
         "com.gameframex.unity": "3.0.0",
-        "com.gameframex.unity.litjson": "1.2.6"
+        "com.gameframex.unity.litjson": "1.3.0"
     },
     "devDependencies": {
         "semantic-release": "^24.2.0",
