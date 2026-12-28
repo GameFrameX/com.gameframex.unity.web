@@ -1,3 +1,18 @@
+# [3.0.0](https://github.com/gameframex/com.gameframex.unity.web/compare/2.0.4...3.0.0) (2026-12-28)
+
+
+* feat(web)!: 信封接受对象 data、补齐扩展字段并返回 HTTP 状态码 ([fcb053a](https://github.com/gameframex/com.gameframex.unity.web/commit/fcb053acbdfdecd5c8049a7f7804878203c823f7))
+
+
+### Bug Fixes
+
+* **deps:** LitJSON 升级到 1.3.0 ([3d338ba](https://github.com/gameframex/com.gameframex.unity.web/commit/3d338ba5a8a17e65a4c708809175f49ccec576d8))
+
+
+### BREAKING CHANGES
+
+* HttpJsonResult.Data 的类型由 string 改为 JsonData；WebManager 的 Get/Post 在 HTTP 4xx/5xx 时不再抛出异常，调用方需改用 WebStringResult/WebBufferResult 的 HttpStatusCode 或 HttpJsonResultData<T>.HttpStatusCode 判断。
+
 ## [2.0.4](https://github.com/gameframex/com.gameframex.unity.web/compare/2.0.3...2.0.4) (2026-12-27)
 
 
